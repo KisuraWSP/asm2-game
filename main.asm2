@@ -1,0 +1,26 @@
+alias rl, "raylib";
+alias gui, "raygui";
+
+import "codebase/test.asm2";
+
+"""
+var (
+  width int32 = 1000
+  height int32 = 720
+  title string = "hallo"
+)
+
+n := Name{"hallo"}
+fmt.Print(n)
+
+{rl}.InitWindow(width, height, title)
+{rl}.SetTargetFPS(60)
+
+for !{rl}.WindowShouldClose() {
+  {rl}.BeginDrawing()
+  {rl}.ClearBackground(rl.White)
+  {rl}.EndDrawing()
+}
+
+{rl}.CloseWindow()
+""", run;
