@@ -3,6 +3,14 @@ alias gui, "raygui";
 
 import "codebase/test.asm2";
 
+// testing where i can inject code where i want while having
+// inline go code
+fn printer[] (
+  repeat 1000 (
+    say "printing";
+  )
+)
+
 """
 var (
   width int32 = 1000
@@ -15,7 +23,13 @@ fmt.Print(n)
 
 {rl}.InitWindow(width, height, title)
 {rl}.SetTargetFPS(60)
+""", run;
 
+var caller, 1000;
+
+call printer();
+
+"""
 for !{rl}.WindowShouldClose() {
   {rl}.BeginDrawing()
   {rl}.ClearBackground(rl.White)
