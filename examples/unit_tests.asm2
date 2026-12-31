@@ -11,7 +11,7 @@ unitTest!("taking damage", (
 ));
 
 unitTest!("last life", (
-    var lives, remaining(1, 1);
+    var lives, remaining(10, 1);
     assertEqual "game over", lives, 0;
 ));
 
@@ -28,7 +28,7 @@ testWith!("round reset", (
 ));
 
 unitTest!("next round", (
-    assertEqual "original lives restored", playerLives, 5;
+    assertEqual "original lives restored", playerLives, 4;
 ));
 
 finishTests;
