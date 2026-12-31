@@ -1,0 +1,48 @@
+// Blocks share the caller's scope. Each expansion gets a private label.
+defmacro while[condition, body] (
+    quasiquote
+        %%check:
+        match (unquote condition) (
+            case TRUE (
+                (splice body)
+                jmp %%check;
+            )
+        )
+)
+
+defmacro for[init, condition, post, body] (
+    quasiquote
+        (splice init)
+        %%check:
+        match (unquote condition) (
+            case TRUE (
+                (splice body)
+                (splice post)
+                jmp %%check;
+            )
+        )
+)
+
+defmacro doWhile[body, condition] (
+    quasiquote
+        %%start:
+        (splice body)
+        match (unquote condition) (
+            case TRUE (jmp %%start;)
+        )
+)
+
+defmacro ifElse[condition, yes, no] (
+    quasiquote
+        match (unquote condition) (
+            case TRUE ((splice yes))
+            case _ ((splice no))
+        )
+)
+
+defmacro if[condition, body] (
+    quasiquote
+        match (unquote condition) (
+            case TRUE ((splice body))
+        )
+)

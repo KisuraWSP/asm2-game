@@ -1,6 +1,40 @@
 # asm2-game
 this is a game written in my vibecoded-programming language, i want to make this program fun to play and to see whether its worth to invest my time to actually do actual programming language dev in the near distant future
 
+## Control flow
+
+Import the library from the project root as shown below. From `examples/`,
+use `import "../codebase/control.asm2";`. Wrap instruction blocks in
+parentheses and keep the semicolons inside them.
+
+```asm2
+import "codebase/control.asm2";
+
+var score, 0;
+for!((var i, 0;), lt(i, 5), (add i, 1;), (
+    if!(gt(i, 1), (add score, i;));
+));
+// score is 9
+
+while!(gt(score, 0), (sub score, 1;));
+doWhile!((add score, 1;), lt(score, 3));
+ifElse!(eq(score, 3), (say "ready";), (say "waiting";));
+```
+
+- `for!((init), condition, (post), (body));` runs init once, checks the
+  condition before each iteration and runs post after each body. Use
+  `()` for an empty init or post.
+- `while!(condition, (body));` checks first. `doWhile!((body), condition);`
+  always runs the body at least once.
+- `if!(condition, (body));` runs the body when true. Use
+  `ifElse!(condition, (yes), (no));` to handle both outcomes.
+
+Blocks share the caller's scope. Use fresh variable names or `mov` to
+reuse an existing variable. The compiler rejects a macro inside another
+call to the same macro. For nested loops, mix `for!` and `while!` or
+put the inner loop in a separate function defined outside the outer loop.
+Run `lang run examples/control.asm2` for tested examples.
+
 ## Running tests
 
 Run `lang run examples/tests.asm2` from the project root. To write another

@@ -1,0 +1,33 @@
+import "../codebase/control.asm2";
+import "../codebase/assert.asm2";
+
+var total, 0;
+for!((var i, 0;), lt(i, 5), (add i, 1;), (
+    if!(gt(i, 1), (add total, i;));
+));
+assertEqual "sum 2 through 4", total, 9;
+
+while!(gt(total, 0), (sub total, 3;));
+assertEqual "count down", total, 0;
+
+doWhile!((add total, 1;), lt(total, 0));
+assertEqual "run once even when false", total, 1;
+
+while!(FALSE, (add total, 100;));
+for!((var n, 5;), lt(n, 5), (add n, 1;), (add total, 100;));
+assertEqual "preconditions skip both bodies", total, 1;
+assertEqual "initializer runs but post is skipped", n, 5;
+
+doWhile!((add total, 1;), lt(total, 4));
+assertEqual "check after each iteration", total, 4;
+
+var score, 0;
+for!((var row, 0;), lt(row, 2), (add row, 1;), (
+    var col, 0;
+    while!(lt(col, 3), (
+        ifElse!(eq(row, col), (add score, 10;), (add score, 1;));
+        add col, 1;
+    ));
+));
+assertEqual "nested loops and both branches", score, 24;
+finishTests;

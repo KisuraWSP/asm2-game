@@ -4,35 +4,26 @@ alias gui, "raygui";
 // alias sqlite, "modernc.org/sqlite";
 
 import "codebase/player.asm2";
+import "codebase/control.asm2";
 import "std/text";
 
-// init
-"""
 var (
-  width int32 = 1000
-  height int32 = 720
-  title string = "hallo"
+  width, 1000;
+  height, 720;
+  title, "hallo";
 )
 
-{rl}.InitWindow(width, height, title)
-{rl}.SetTargetFPS(60)
-""", run;
+rl.InitWindow(width, height, title);
+rl.SetTargetFPS(60);
 
-// game loop
-"""
-for !{rl}.WindowShouldClose() {
-  {rl}.BeginDrawing()
-  {rl}.ClearBackground(rl.White)
+while!(not(rl.WindowShouldClose()), (
+  rl.BeginDrawing();
+  rl.ClearBackground(rl.White);
+  """
   draw_player()
   move_player()
-  {rl}.EndDrawing()
-}
+  """, run;
+  rl.EndDrawing();
+));
 
-""", run;
-
-// cleanup code here
-"""
-
-{rl}.CloseWindow()
-
-""", run;
+rl.CloseWindow();
