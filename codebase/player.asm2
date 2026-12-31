@@ -1,0 +1,22 @@
+alias rl1, "raylib";
+
+"""
+type Player struct {
+  Name string
+  Position {rl1}.Vector2
+  Rect {rl1}.Rectangle
+}
+
+var x float32 = 0
+var y float32 = 0
+
+p := Player{"player", {rl1}.Vector2{x, y}, {rl1}.Rectangle{100, 100, 100, 100}}
+
+move_player := func() {
+  p.Position.X += 10
+}
+
+draw_player := func() {
+  {rl1}.DrawRectangle(int32(p.Position.X), int32(p.Position.Y), int32(p.Rect.Width), int32(p.Rect.Height), {rl1}.Black)
+}
+""", run;
