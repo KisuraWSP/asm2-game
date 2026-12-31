@@ -1,0 +1,188 @@
+// JSON values use native Document storage and the control library's Result.
+import "control.asm2";
+
+"""
+import (
+    "encoding/json"
+    "fmt"
+    "io"
+    "strconv"
+    "strings"
+    "unicode/utf8"
+)
+
+// Decode tokens directly so integer literals never pass through float64.
+func readJSONValue(dec *json.Decoder, depth int) (any, error) {
+    if depth > 128 {
+        return nil, fmt.Errorf("JSON nesting limit exceeded")
+    }
+    token, err := dec.Token()
+    if err != nil { return nil, err }
+    switch v := token.(type) {
+    case json.Number:
+        if strings.ContainsAny(v.String(), ".eE") {
+            return v.Float64()
+        }
+        return strconv.Atoi(v.String())
+    case json.Delim:
+        if v == '[' {
+            items := []any{}
+            for dec.More() {
+                item, err := readJSONValue(dec, depth+1)
+                if err != nil { return nil, err }
+                items = append(items, item)
+            }
+            _, err := dec.Token()
+            return items, err
+        }
+        obj := make(map[string]any)
+        for dec.More() {
+            key, err := dec.Token()
+            if err != nil { return nil, err }
+            name, ok := key.(string)
+            if !ok { return nil, fmt.Errorf("expected object key") }
+            if _, exists := obj[name]; exists {
+                return nil, fmt.Errorf("duplicate JSON key %q", name)
+            }
+            value, err := readJSONValue(dec, depth+1)
+            if err != nil { return nil, err }
+            obj[name] = value
+        }
+        _, err := dec.Token()
+        return obj, err
+    default:
+        return token, nil
+    }
+}
+
+// Document reads distinguish integers from floats. Preserve that distinction
+// even for 1.0, which encoding/json would otherwise serialize as 1.
+func jsonWireValue(value any) any {
+    switch v := value.(type) {
+    case float64:
+        number := strconv.FormatFloat(v, 'g', -1, 64)
+        if !strings.ContainsAny(number, ".eE") { number += ".0" }
+        return json.Number(number)
+    case []any:
+        items := make([]any, len(v))
+        for i, item := range v { items[i] = jsonWireValue(item) }
+        return items
+    case map[string]any:
+        obj := make(map[string]any, len(v))
+        for k, item := range v { obj[k] = jsonWireValue(item) }
+        return obj
+    }
+    return value
+}
+
+func decodeJSONText(text string) (any, error) {
+    if !utf8.ValidString(text) { return nil, fmt.Errorf("invalid UTF-8") }
+    dec := json.NewDecoder(strings.NewReader(text))
+    dec.UseNumber()
+    value, err := readJSONValue(dec, 0)
+    if err != nil { return nil, fmt.Errorf("JSON near byte %d: %w", dec.InputOffset(), err) }
+    if _, err := dec.Token(); err != io.EOF {
+        return nil, fmt.Errorf("trailing JSON data near byte %d", dec.InputOffset())
+    }
+    return value, nil
+}
+""", declare;
+
+fn jsonParse[string source] -> Result[Document,string] (
+    var input, source;
+    var doc, Document{};
+    var problem, "";
+    """
+    value, err := decodeJSONText(input)
+    if err != nil { problem = err.Error() } else { doc.root = value }
+    """, run;
+    match problem (
+        case "" (push ret, Ok[Document,string](doc);)
+        case _ (push ret, Err[Document,string](problem);)
+    )
+)
+
+fn jsonValid[string source] -> bool (
+    push ret, eq(jsonParse(source).tag, ResultTag.Ok);
+)
+
+fn jsonFormat[Document source, bool pretty] -> Result[string,string] (
+    var doc, source;
+    var formatted, pretty;
+    var output, "";
+    var problem, "";
+    """
+    var data []byte
+    var err error
+    value := jsonWireValue(doc.root)
+    if formatted {
+        data, err = json.MarshalIndent(value, "", "  ")
+    } else {
+        data, err = json.Marshal(value)
+    }
+    if err != nil { problem = err.Error() } else { output = string(data) }
+    """, run;
+    match problem (
+        case "" (push ret, Ok[string,string](output);)
+        case _ (push ret, Err[string,string](problem);)
+    )
+)
+
+fn jsonStringify[Document doc] -> Result[string,string] (
+    push ret, jsonFormat(doc, FALSE);
+)
+
+fn jsonPretty[Document doc] -> Result[string,string] (
+    push ret, jsonFormat(doc, TRUE);
+)
+
+fn jsonLoad[string path] -> Result[Document,string] (
+    var text, "";
+    var err, nil;
+    try err, readfile text, path;
+    cmp err, nil;
+    jne failed;
+    push ret, jsonParse(text);
+    ret;
+failed:
+    push ret, Err[Document,string](err.Error());
+)
+
+fn jsonSave[string path, Document doc] -> Result[bool,string] (
+    catch!(text, jsonPretty(doc), problem, (
+        push ret, Err[bool,string](problem);
+        ret;
+    ));
+    var err, nil;
+    try err, writefile path, text;
+    cmp err, nil;
+    jne failed;
+    push ret, Ok[bool,string](TRUE);
+    ret;
+failed:
+    push ret, Err[bool,string](err.Error());
+)
+
+// Build an array from scratch. jsonPush! accepts the same values as set.
+fn jsonArray[] -> Document (
+    var doc, Document{};
+    """doc.root = []any{}""", run;
+    push ret, doc;
+)
+
+fn jsonAppend[Document array, Document item] -> Document (
+    var doc, array;
+    var child, item;
+    """
+    items, ok := doc.root.([]any)
+    if !ok { panic("jsonPush! requires an array") }
+    doc.root = append(items, child.root)
+    """, run;
+    push ret, doc;
+)
+
+macro jsonPush[array, value] (
+    var %%child, Document{};
+    set %%child, $value;
+    call $array, jsonAppend($array, %%child);
+)

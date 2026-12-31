@@ -1,4 +1,5 @@
 import "../codebase/http.asm2";
+import "../codebase/json.asm2";
 import "../codebase/assert.asm2";
 import "../codebase/control.asm2";
 import "../codebase/kit.asm2";
@@ -24,7 +25,10 @@ os.Exit(1);
 listening:
 var base, server.URL();
 var hello, web.Get(fmt.Sprint(base, "/hello")).Query("name", "Ada & Jo");
-var save, web.New("POST", fmt.Sprint(base, "/save")).JSON("{\"hp\":10}");
+var payload, Document{};
+set payload, 10, "hp";
+catch!(text, jsonStringify(payload), encodeError, (say encodeError; os.Exit(1);));
+var save, web.New("POST", fmt.Sprint(base, "/save")).JSON(text);
 async!(greeting, hello);
 async!(saving, save);
 await!(saved, saving);
@@ -34,6 +38,7 @@ assertEqual "encoded query", message.Body(), "Hello Ada & Jo";
 assertEqual "POST status", saved.Status(), 201;
 assertEqual "response header", saved.Header("X-Method"), "POST";
 assertEqual "JSON round trip", saved.Body(), "{\"hp\":10}";
+assertEqual "parse response", jsonParse(saved.Body()).value, payload;
 assertTrue "future ready", saving.Ready();
 
 var missing, web.Get(base).Send();

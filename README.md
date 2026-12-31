@@ -1,6 +1,55 @@
 # asm2-game
 this is a game written in my vibecoded-programming language, i want to make this program fun to play and to see whether its worth to invest my time to actually do actual programming language dev in the near distant future
 
+## JSON
+
+Import [json.asm2](codebase/json.asm2) to convert JSON to and from native
+asm2 documents. It imports `control.asm2` for `Result` and `catch!` and uses
+Go's standard JSON library inline. No additional package installation is needed.
+
+```asm2
+import "codebase/json.asm2";
+
+catch!(player, jsonParse(`{"name":"Ada","stats":{"hp":100}}`), problem, (
+    say problem;
+    ret;
+));
+
+var hp, 0;
+get hp, player, "stats", "hp";
+set player, sub(hp, 10), "stats", "hp";
+
+var items, jsonArray();
+jsonPush!(items, "key");
+set player, items, "inventory";
+
+catch!(output, jsonPretty(player), message, (say message; ret;));
+say output;
+```
+
+| Call | Result |
+| --- | --- |
+| `jsonParse(text)`, `jsonLoad(path)` | `Result[Document,string]` |
+| `jsonStringify(doc)`, `jsonPretty(doc)` | Compact or indented `Result[string,string]` |
+| `jsonSave(path, doc)` | `Result[bool,string]` after creating or overwriting a file |
+| `jsonValid(text)` | Whether this library can parse the input |
+| `jsonArray()`, `jsonPush!(items, value);` | Create an empty array or append to an array variable |
+
+Use `Document{}` for an empty object. Native `get`, `set` and `countof`
+accept paths with string keys and zero-based indexes. Declare the
+destination with the expected type. For optional fields use `var err, nil;`
+then `try err, get hp, player, "stats", "hp";` to handle a missing or
+mistyped value. Use a Document destination for null or nested values.
+`jsonPush!` requires an array and panics on other types. After extending an
+array retrieved from an object, use `set` to store it back.
+
+The parser rejects duplicate keys, invalid UTF-8, trailing data and
+nesting beyond 128 levels. Integer literals must fit the platform's
+`int`. Decimal and exponent literals use `float`. Run
+`lang run examples/json.asm2` for the [JSON tests](examples/json.asm2).
+The [HTTP example](examples/http.asm2) sends an encoded document with
+`.JSON(text)` and reads the response with `jsonParse(saved.Body())`.
+
 ## Pointers
 
 Import [pointers.asm2](codebase/pointers.asm2) on its own. It uses the

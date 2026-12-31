@@ -1,0 +1,56 @@
+import "../codebase/json.asm2";
+import "../codebase/assert.asm2";
+
+var input, `{"name":"Ada","hp":100,"items":["map","key"],"ratio":1.5,"alive":true,"extra":null}`;
+catch!(player, jsonParse(input), reason, (say reason; os.Exit(1);));
+var hp, 0;
+get hp, player, "hp";
+assertEqual "integer", hp, 100;
+set player, 90, "hp";
+var item, "";
+get item, player, "items", 1;
+assertEqual "nested array", item, "key";
+var alive, FALSE;
+get alive, player, "alive";
+assertTrue "boolean", alive;
+var ratio, 0.0;
+get ratio, player, "ratio";
+assertEqual "float", ratio, 1.5;
+var compact, jsonStringify(player).value;
+assertEqual "compact JSON", compact, `{"alive":true,"extra":null,"hp":90,"items":["map","key"],"name":"Ada","ratio":1.5}`;
+assertTrue "indented JSON", strings.Contains(jsonPretty(player).value, "\n  ");
+assertTrue "valid top-level null", jsonValid("null");
+assertFalse "malformed", jsonValid(`{"a":}`);
+assertFalse "duplicate keys", jsonValid(`{"a":1,"a":2}`);
+assertFalse "trailing input", jsonValid("true false");
+assertFalse "integer overflow", jsonValid("9223372036854775808");
+assertFalse "excess depth", jsonValid(fmt.Sprint(strings.Repeat("[", 130), strings.Repeat("]", 130)));
+
+var inventory, jsonArray();
+jsonPush!(inventory, "rope");
+jsonPush!(inventory, 3);
+jsonPush!(inventory, player);
+set player, 1, "hp";
+get hp, inventory, 2, "hp";
+assertEqual "push copies the object", hp, 90;
+var count, 0;
+countof count, inventory;
+assertEqual "mixed array", count, 3;
+
+var values, jsonParse(`[1e0,9007199254740993,"雪"]`).value;
+assertEqual "numeric types and Unicode", jsonStringify(values).value, `[1.0,9007199254740993,"雪"]`;
+
+var [file, fileError], os.CreateTemp("", "asm2-json-*.json");
+cmp fileError, nil;
+je ready;
+say fileError;
+os.Exit(1);
+ready:
+var path, file.Name();
+file.Close();
+assertEqual "save", jsonSave(path, inventory).tag, ResultTag.Ok;
+var loaded, jsonLoad(path);
+os.Remove(path);
+assertEqual "round trip", loaded.value, inventory;
+assertEqual "missing file", jsonLoad(path).tag, ResultTag.Err;
+finishTests;
