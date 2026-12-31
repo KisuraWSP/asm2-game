@@ -1,0 +1,74 @@
+import "../codebase/control.asm2";
+import "../codebase/assert.asm2";
+
+fn parse[string text] -> Result[int,string] (
+    var [n, problem], strconv.Atoi(text);
+    cmp problem, nil;
+    jne invalid;
+    push ret, Ok[int,string](n);
+    ret;
+invalid:
+    push ret, Err[int,string]("invalid");
+)
+
+// Keep a trace outside the closure so we can check cleanup after it returns.
+var trace, "";
+closure twice[string text] -> Result[int,string] (
+    deferScope;
+    defer!((add trace, "A";));
+    errdefer!((add trace, "B";));
+    defer!((add trace, "C";));
+    try!(n, parse(text));
+    add trace, "D";
+    push ret, Ok[int,string](mul(n, 2));
+)
+
+var good, twice("21");
+assertEqual "success", good, Ok[int,string](42);
+assertEqual "success skips errdefer", trace, "DCA";
+
+mov trace, "";
+var bad, twice("oops");
+assertEqual "try propagates the error", bad, Err[int,string]("invalid");
+assertEqual "early return cleans up in reverse order", trace, "CBA";
+
+mov trace, "";
+closure recoverNumber[] -> Result[int,string] (
+    deferScope;
+    errdefer!((add trace, "failed";));
+    catch!(number, parse("?"), reason, (
+        mov trace, reason;
+        mov number, 10;
+    ));
+    push ret, Ok[int,string](number);
+)
+assertEqual "catch replaces the value", recoverNumber(), Ok[int,string](10);
+assertEqual "handled errors skip errdefer", trace, "invalid";
+catch!(valid, parse("0"), unexpected, (mov valid, 99;));
+assertEqual "Ok skips catch", valid, 0;
+
+var calls, 0;
+closure fallback[] -> int (
+    add calls, 1;
+    push ret, 7;
+)
+orelse!(present, Some(0), fallback());
+assertEqual "Some preserves zero", present, 0;
+assertEqual "fallback is lazy", calls, 0;
+orelse!(missing, None[int](), fallback());
+assertEqual "None uses fallback", missing, 7;
+assertEqual "fallback runs once", calls, 1;
+
+mov trace, "";
+tryCatch!((
+    deferScope;
+    defer!((add trace, "cleanup";));
+    """panic("oops")""", run;
+    add trace, "unreachable";
+), message, (
+    add trace, message;
+));
+assertEqual "cleanup precedes panic handler", trace, "cleanupoops";
+tryCatch!((mov trace, "safe";), unused, (mov trace, "unexpected";));
+assertEqual "normal completion skips handler", trace, "safe";
+finishTests;

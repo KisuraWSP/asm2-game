@@ -35,6 +35,84 @@ call to the same macro. For nested loops, mix `for!` and `while!` or
 put the inner loop in a separate function defined outside the outer loop.
 Run `lang run examples/control.asm2` for tested examples.
 
+## Deferred calls and errors
+
+The same import provides optional values, error propagation and cleanup.
+Run `lang run examples/errors.asm2` for a tested example using `strconv.Atoi`.
+
+```asm2
+import "codebase/control.asm2";
+
+fn checkLives[int lives] -> Result[int,string] (
+    match lt(lives, 0) (
+        case TRUE (push ret, Err[int,string]("negative lives"); ret;)
+    )
+    push ret, Ok[int,string](lives);
+)
+
+fn startRound[int lives] -> Result[int,string] (
+    deferScope;
+    defer!((say "finished setup";));
+    errdefer!((say "rolling back";));
+    try!(count, checkLives(lives));
+    push ret, Ok[int,string](count);
+)
+
+orelse!(initial, None[int](), 3);
+catch!(remaining, startRound(initial), reason, (
+    say reason;
+    mov remaining, 0;
+));
+say remaining;
+```
+
+### Choosing a value
+
+- `Option[T]` holds `Some(value)` or `None[T]()`. Use
+  `orelse!(name, option, fallback);` to declare a value. Only a missing
+  value triggers the fallback. Zero and false are valid values.
+- `Result[T,E]` holds `Ok[T,E](value)` or `Err[T,E](problem)`. Supply
+  both the success and error types. These are generic records with enum
+  tags. Use the constructors to set the tag. For manual matching, inspect
+  `.tag` against `OptionTag.Some`, `OptionTag.None`, `ResultTag.Ok` or
+  `ResultTag.Err`. Read `.value` on success and `.problem` on error.
+- `try!(name, result);` declares the success value or immediately returns
+  the error. The enclosing function must return the same Result type.
+- `catch!(name, result, problem, (handler));` handles an error locally.
+  Assign a fallback to `name` in the handler or return early. Otherwise
+  an Err leaves `name` at its type's zero value. Use fresh names for
+  outputs and handler variables.
+
+### Cleanup and panic recovery
+
+Write `deferScope;` once before registering cleanup in each function,
+closure or top-level program that uses it. It reserves the local name
+`controlDeferredCall`. Each `defer!((body));` runs when that function
+exits, including early return and panic. Use `errdefer!((body));` in
+a Result-returning function for cleanup when its final result is Err.
+An error handled locally and followed by Ok skips error-only cleanup.
+
+Cleanup runs in reverse registration order. Blocks capture variables by
+reference. Registrations inside loops accumulate until the function exits.
+For per-iteration cleanup, call a separate function on each iteration.
+An explicit process exit such as `os.Exit` bypasses deferred calls.
+
+```asm2
+import "codebase/control.asm2";
+
+tryCatch!((
+    """panic("lost connection")""", run;
+), message, (
+    say "Recovered", message;
+));
+```
+
+`tryCatch!` runs its body in a closure. A panic unwinds that closure,
+runs its deferred calls, and passes the panic text to the handler.
+A `ret;` inside the body exits just that closure. For ordinary returned
+errors use `try!` or `catch!`. The panic and error cleanup helpers rely
+on the current asm2 Go backend's named return register, `asmRet`.
+
 ## Running tests
 
 Run `lang run examples/tests.asm2` from the project root. To write another

@@ -46,3 +46,104 @@ defmacro if[condition, body] (
             case TRUE ((splice body))
         )
 )
+
+// asm2 has enums and generic records, so keep the payload next to its tag.
+enum OptionTag ( Some; None; )
+construction Option[%T] (tag, OptionTag; value, %T;)
+
+fn Some[%T][%T x] -> Option[%T] (
+    push ret, Option[%T]{tag:OptionTag.Some, value:x};
+)
+
+fn None[%T][] -> Option[%T] (
+    push ret, Option[%T]{tag:OptionTag.None};
+)
+
+enum ResultTag ( Ok; Err; )
+construction Result[%T,%E] (tag, ResultTag; value, %T; problem, %E;)
+
+fn Ok[%T,%E][%T x] -> Result[%T,%E] (
+    push ret, Result[%T,%E]{tag:ResultTag.Ok, value:x};
+)
+
+fn Err[%T,%E][%E problem] -> Result[%T,%E] (
+    push ret, Result[%T,%E]{tag:ResultTag.Err, problem:problem};
+)
+
+// Evaluate the source once. The fallback is lazy, including for Some(0).
+macro orelse[dst, source, fallback] (
+    var %%option, $source;
+    var $dst, %%option.value;
+    match %%option.tag (
+        case OptionTag.Some ()
+        case _ (mov $dst, $fallback;)
+    )
+)
+
+// Propagate an Err from a function returning the same Result type.
+macro try[dst, source] (
+    var %%result, $source;
+    match %%result.tag (
+        case ResultTag.Err (push ret, %%result; ret;)
+    )
+    var $dst, %%result.value;
+)
+
+// The handler can assign a replacement to dst or return early.
+defmacro catch[dst, source, problem, handler] (
+    quasiquote
+        var %%result, (unquote source);
+        var (unquote dst), %%result.value;
+        match %%result.tag (
+            case ResultTag.Err (
+                var (unquote problem), %%result.problem;
+                (splice handler)
+            )
+        )
+)
+
+// Inline Go accepts literal names only. This local slot bridges macro-local
+// closures to Go's defer, which saves the callback at registration time.
+keyword deferScope, [] (
+    closure %%empty[] ()
+    var controlDeferredCall, @%%empty;
+)
+
+defmacro defer[body] (
+    quasiquote
+        closure %%cleanup[] ((splice body))
+        mov controlDeferredCall, @%%cleanup;
+        """defer controlDeferredCall()""", run;
+)
+
+// asm2 emits typed functions with a named return register, asmRet.
+defmacro errdefer[body] (
+    quasiquote
+        closure %%cleanup[] ((splice body))
+        mov controlDeferredCall, @%%cleanup;
+        """
+        defer func(cleanup func()) {
+            if asmRet.tag == "Err" {
+                cleanup()
+            }
+        }(controlDeferredCall)
+        """, run;
+)
+
+// Trap panics at a closure boundary. Run the handler back in the caller.
+defmacro tryCatch[body, problem, handler] (
+    quasiquote
+        closure %%attempt[] -> Result[bool,string] (
+            """
+            defer func() {
+                if problem := recover(); problem != nil {
+                    asmRet.tag = "Err"
+                    asmRet.problem = fmt.Sprint(problem)
+                }
+            }()
+            """, run;
+            push ret, Ok[bool,string](TRUE);
+            (splice body)
+        )
+        catch!(%%completed, %%attempt(), (unquote problem), (unquote handler));
+)
