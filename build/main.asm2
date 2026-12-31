@@ -1,0 +1,26 @@
+import "../codebase/build.asm2";
+
+buildProject "..";
+
+target!("check", (
+    buildPlan.Lang("check", "main.asm2");
+));
+
+target!("test", (
+    buildPlan.Lang("run", "examples/extensions.asm2");
+    buildPlan.Command("go", "test", "./cmd/asmx", "./codebase/buildsys");
+));
+
+target!("tools", (
+    buildPlan.Command("go", "build", "-o", "dist/asmx", "./cmd/asmx");
+));
+
+program!("game", "main.asm2", "dist/asm2-game");
+dependsOn "game", "check";
+
+target!("release", (
+    say "Ready: dist/asm2-game";
+));
+buildPlan.Depends("release", "test", "game");
+
+buildDefault "game";

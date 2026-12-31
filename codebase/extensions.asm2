@@ -1,0 +1,31 @@
+// A keyword can also be called with !, so all three declaration forms
+// share one forwarding convention. The arguments stay as syntax.
+defmacro extend[target, args, before, after] (
+    quasiquote
+        (splice before)
+        (unquote target)!((splice args));
+        (splice after)
+)
+
+defmacro guarded[target, args, condition, otherwise] (
+    quasiquote
+        match (unquote condition) (
+            case TRUE ((unquote target)!((splice args));)
+            case _ ((splice otherwise))
+        )
+)
+
+defmacro traced[target, args, label] (
+    quasiquote
+        var %%label, (unquote label);
+        say "BEGIN", %%label;
+        (unquote target)!((splice args));
+        say "END", %%label;
+)
+
+defmacro timed[target, args, label] (
+    quasiquote
+        var %%start, time.Now();
+        (unquote target)!((splice args));
+        say (unquote label), time.Since(%%start);
+)

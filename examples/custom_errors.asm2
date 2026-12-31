@@ -1,0 +1,103 @@
+import "../codebase/errors.asm2";
+import "../codebase/assert.asm2";
+
+errorType!(PlayerError, PlayerKind, (Missing; Banned; Invalid;), (id, int;));
+
+fn loadLevel[int id] -> Result[int,PlayerError] (
+    match id (
+        case 0 (
+            raise!(int, PlayerError, PlayerError{kind:PlayerKind.Missing, message:"no save", id:id});
+        )
+        case 13 (
+            raise!(int, PlayerError, PlayerError{kind:PlayerKind.Banned, message:"locked", id:id});
+        )
+        case jl 0 (
+            raise!(int, PlayerError, PlayerError{kind:PlayerKind.Invalid, message:"negative id", id:id});
+        )
+    )
+    push ret, Ok[int,PlayerError](5);
+)
+
+var trace, "";
+handle!(level, loadLevel(0), problem, (
+    case PlayerKind.Missing (mov trace, problem.message; mov level, 1;)
+    case PlayerKind.Banned (mov trace, "banned"; mov level, -1;)
+), (
+    mov trace, "unexpected";
+    mov level, -2;
+));
+assertEqual "missing save starts at level one", level, 1;
+assertEqual "handler sees message", trace, "no save";
+
+fn fallback[PlayerError issue] -> int (
+    match issue.kind (
+        case PlayerKind.Missing (push ret, 1;)
+        case PlayerKind.Banned (push ret, -1;)
+        case _ (push ret, -2;)
+    )
+)
+recoverWith!(blocked, loadLevel(13), fallback);
+assertEqual "custom handler", blocked, -1;
+
+var calls, 0;
+closure counted[int id] -> Result[int,PlayerError] (
+    add calls, 1;
+    push ret, loadLevel(id);
+)
+handle!(invalid, counted(-7), bad, (
+    case PlayerKind.Missing, PlayerKind.Banned (mov invalid, 100;)
+), (
+    mov invalid, bad.id;
+));
+assertEqual "fallback reads custom field", invalid, -7;
+assertEqual "source evaluated once", calls, 1;
+
+var handled, 0;
+closure logProblem[PlayerError problem] -> int (
+    add handled, 1;
+    mov trace, problem.message;
+    push ret, fallback(problem);
+)
+recoverWith!(valid, counted(8), logProblem);
+assertEqual "success keeps its value", valid, 5;
+assertEqual "success skips callback", handled, 0;
+recoverWith!(denied, counted(13), logProblem);
+assertEqual "closure captures error", trace, "locked";
+assertEqual "closure returns replacement", denied, -1;
+assertEqual "callback runs once", handled, 1;
+
+handle!(success, counted(1), unused, (
+    case PlayerKind.Invalid (mov success, -9;)
+), (
+    mov success, -10;
+));
+assertEqual "success skips all branches", success, 5;
+
+fn nextLevel[int id] -> Result[int,PlayerError] (
+    try!(current, loadLevel(id));
+    push ret, Ok[int,PlayerError](add(current, 1));
+)
+assertEqual "try preserves error and payload", nextLevel(-3), loadLevel(-3);
+assertEqual "normal return", nextLevel(1), Ok[int,PlayerError](6);
+
+errorType!(SaveError, SaveKind, (Unavailable;), ());
+fn openSave[int id] -> Result[string,SaveError] (
+    catch!(current, loadLevel(id), cause, (
+        raise!(string, SaveError, SaveError{kind:SaveKind.Unavailable, message:cause.message});
+    ));
+    push ret, Ok[string,SaveError](fmt.Sprint(current));
+)
+fn describe[SaveError issue] -> string (push ret, issue.message;)
+recoverWith!(notice, openSave(13), describe);
+assertEqual "second type and translated message", notice, "locked";
+
+var rolledBack, FALSE;
+closure reserve[] -> Result[int,PlayerError] (
+    deferScope;
+    errdefer!((mov rolledBack, TRUE;));
+    raise!(int, PlayerError, PlayerError{kind:PlayerKind.Missing, message:"not found"});
+)
+recoverWith!(initial, reserve(), fallback);
+assertTrue "raise runs errdefer before recovery", rolledBack;
+assertEqual "reused handler", initial, 1;
+finishTests;

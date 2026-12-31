@@ -1,6 +1,164 @@
 # asm2-game
 this is a game written in my vibecoded-programming language, i want to make this program fun to play and to see whether its worth to invest my time to actually do actual programming language dev in the near distant future
 
+## Building the game
+
+Run `lang run build` from the repository root to check the game and build
+`dist/asm2-game`. The project-local [build script](build/main.asm2) also
+defines test, tools and release targets. Use `lang run build -- --list`
+to see them, or `go run ./cmd/asmx build --plan release` to preview a build.
+
+The [asmx guide](cmd/asmx/README.md) explains automatic script discovery,
+dependency resolution, custom build targets and extension generation.
+
+## Extension macros and the asmx CLI
+
+[extensions.asm2](codebase/extensions.asm2) wraps existing `macro`,
+`defmacro` and `keyword` declarations under new names. The originals
+remain available. Run `lang run examples/extensions.asm2` for
+[examples](examples/extensions.asm2) including a counted version of `while!`.
+
+```asm2
+import "codebase/extensions.asm2";
+
+keyword award, [%score, %points] (add %score, %points;)
+
+macro bonus[score, points] (
+    extend!(award, ($score, $points), (
+        add $score, 1;
+    ), (
+        mul $score, 2;
+    ));
+)
+
+var score, 0;
+bonus!(score, 4);
+say score; // 10
+```
+
+Pass a bare target name followed by its arguments inside one pair of
+parentheses. Use `()` for no arguments or an empty hook. Each helper
+forwards the invocation once, preserving blocks and nested expressions.
+
+| Helper | Behavior |
+| --- | --- |
+| `extend!(target, (args), (before), (after));` | Run instructions before and after the original call |
+| `guarded!(target, (args), condition, (otherwise));` | Invoke only when true, otherwise run the fallback |
+| `traced!(target, (args), label);` | Print BEGIN and END with a label |
+| `timed!(target, (args), label);` | Print the elapsed duration after the call |
+
+The after hook runs only if execution reaches it. An early return can skip it.
+Arguments are syntax, so repeating an expression in a hook may evaluate it
+again. The compiler rejects recursive macro expansion, including a wrapper
+that invokes the same helper again inside itself. Use distinct helpers when
+stacking extensions. For a keyword whose first argument starts with a
+parenthesis, use the explicit `name!(...);` call form.
+
+### Generate wrappers
+
+Run these commands from the project root. The first lists declarations
+in one file. The second previews an extension. The third creates an
+importable file and refuses to overwrite an existing one.
+
+```sh
+go run ./cmd/asmx list codebase/control.asm2
+go run ./cmd/asmx wrap -mode trace codebase/control.asm2 while loggedWhile
+go run ./cmd/asmx wrap -mode trace -o codebase/logged.asm2 codebase/control.asm2 while loggedWhile
+```
+
+After generating the file, use it from a root-level asm2 program.
+
+```asm2
+import "codebase/logged.asm2";
+
+var n, 0;
+loggedWhile!(lt(n, 3), (add n, 1;));
+say n;
+```
+
+Use `go build -o asmx ./cmd/asmx` to build a standalone CLI. Run
+`./asmx help` for all options. Flags precede the file and names.
+
+- `-kind macro|defmacro|keyword` changes the wrapper syntax. The default
+  keeps the source kind. `-mode guard` adds a leading boolean argument
+  named `enabled`. Other modes are `trace`, `time` and `around` (default).
+- In around mode, pass `-before 'say "enter";'` or `-after 'say "done";'`.
+  Refer to parameters using the output kind's syntax, such as `$score`,
+  `%score` or `(unquote score)`. Hooks are asm2 source code.
+- `-lib` selects the path to `extensions.asm2`. Use `-o` to calculate imports
+  relative to a destination file. Standard output assumes the current
+  directory. Imported target files also run their top-level instructions,
+  so choose a library file for reusable wrappers.
+
+Run `go test ./cmd/asmx` with `lang` installed to compile and execute the
+generated wrappers for all nine source and output kind combinations.
+
+## Custom errors and handlers
+
+Import [errors.asm2](codebase/errors.asm2) to define error types and
+handle them with the existing `Result` helpers. This library uses asm2
+macros and imports `control.asm2` automatically.
+
+```asm2
+import "codebase/errors.asm2";
+
+errorType!(SaveError, SaveKind, (Missing; Corrupt;), (slot, int;));
+
+fn readLevel[int slot] -> Result[int,SaveError] (
+    match slot (
+        case 0 (
+            raise!(int, SaveError, SaveError{
+                kind:SaveKind.Missing, message:"No save found", slot:slot
+            });
+        )
+    )
+    push ret, Ok[int,SaveError](5);
+)
+
+handle!(level, readLevel(0), problem, (
+    case SaveKind.Missing (
+        say problem.message, problem.slot;
+        mov level, 1;
+    )
+), (
+    say "Cannot load level", problem.message;
+    ret;
+));
+say level; // 1
+```
+
+- `errorType!` declares an error record and an enum of possible kinds.
+  Every record has `kind` and `message`. Add fields in the final group or
+  use `()` for none. Supply a kind when constructing an error.
+- `raise!(valueType, errorType, problem);` immediately returns an `Err`
+  from the current function or closure. The first two arguments match
+  its return type. Any registered `errdefer!` cleanup runs on exit.
+- `handle!` evaluates the source once. On success it binds the value and
+  skips both blocks. On failure it runs the first matching case or the
+  final fallback block. Assign the output or return from each error path.
+  Otherwise the output keeps its zero value.
+- `recoverWith!` applies a named function or closure only on failure.
+  Pass the handler name directly. It receives the error record and returns
+  a replacement of the success type. Use fresh variable names for outputs.
+
+For example, add this reusable handler after the code above.
+
+```asm2
+fn defaultLevel[SaveError issue] -> int (
+    match issue.kind (
+        case SaveKind.Missing (push ret, 1;)
+        case _ (push ret, -1;)
+    )
+)
+recoverWith!(start, readLevel(0), defaultLevel);
+say start; // 1
+```
+
+Use `try!` to propagate a matching Result type or `catch!` to translate
+an error into another type. Returned errors are separate from panics,
+which use `tryCatch!`. Run `lang run examples/custom_errors.asm2` for
+[examples and tests](examples/custom_errors.asm2).
+
 ## JSON
 
 Import [json.asm2](codebase/json.asm2) to convert JSON to and from native

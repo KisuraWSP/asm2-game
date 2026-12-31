@@ -1,0 +1,44 @@
+// Custom errors use the same Result type as try!, catch! and errdefer!.
+import "control.asm2";
+
+// Declare a distinct record and enum. Use () for no additional fields.
+defmacro errorType[name, kinds, variants, fields] (
+    quasiquote
+        enum (unquote kinds) (unquote variants)
+        construction (unquote name) (
+            kind, (unquote kinds);
+            message, string;
+            (splice fields)
+        )
+)
+
+// Return a typed failure immediately, including from inside a match arm.
+macro raise[valueType, errorTypeName, problem] (
+    push ret, Err[$valueType,$errorTypeName]($problem);
+    ret;
+)
+
+// Dispatch by kind. The last block handles every unlisted kind.
+defmacro handle[dst, source, problem, cases, fallback] (
+    quasiquote
+        var %%result, (unquote source);
+        var (unquote dst), %%result.value;
+        match %%result.tag (
+            case ResultTag.Err (
+                var (unquote problem), %%result.problem;
+                match (unquote problem).kind (
+                    (splice cases)
+                    case _ ((splice fallback))
+                )
+            )
+        )
+)
+
+// A reusable function or closure maps the error to a replacement value.
+macro recoverWith[dst, source, handler] (
+    var %%result, $source;
+    var $dst, %%result.value;
+    match %%result.tag (
+        case ResultTag.Err (call $dst, $handler(%%result.problem);)
+    )
+)

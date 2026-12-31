@@ -1,0 +1,47 @@
+import "../codebase/extensions.asm2";
+import "../codebase/assert.asm2";
+import "../codebase/control.asm2";
+
+macro boost[dst, by] (add $dst, $by;)
+defmacro twiceDo[body] (quasiquote repeat 2 ((splice body)))
+keyword award, [%dst, %points] (add %dst, %points;)
+
+macro bonus[dst, by] (
+    extend!(boost, ($dst, $by), (add $dst, 1;), (mul $dst, 2;));
+)
+defmacro checkedTwice[enabled, body] (
+    quasiquote guarded!(twiceDo, ((unquote body)), (unquote enabled), ());
+)
+keyword tripleAward, [%dst, %points] (
+    extend!(award, (%dst, mul(3, %points)), (), ());
+)
+
+var score, 1;
+bonus!(score, 3);
+assertEqual "before and after", score, 10;
+checkedTwice!(TRUE, (add score, 1;));
+assertEqual "forwarded block", score, 12;
+tripleAward score, 2;
+assertEqual "keyword", score, 18;
+traced!(boost, (score, 1), "boost");
+timed!(award, (score, 1), "award");
+assertEqual "diagnostics", score, 20;
+checkedTwice!(FALSE, (add score, 100;));
+assertEqual "disabled skips block", score, 20;
+guarded!(boost, (score, 1), FALSE, (sub score, 2;));
+assertEqual "guard fallback", score, 18;
+
+// Extend an imported defmacro with a new argument, an iteration counter.
+defmacro countedWhile[counter, condition, body] (
+    quasiquote
+        var (unquote counter), 0;
+        while!((unquote condition), (
+            add (unquote counter), 1;
+            (splice body)
+        ));
+)
+countedWhile!(steps, lt(score, 21), (add score, 1;));
+assertEqual "count loop iterations", steps, 3;
+boost!(score, 1);
+assertEqual "original is unchanged", score, 22;
+finishTests;

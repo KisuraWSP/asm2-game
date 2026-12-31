@@ -1,0 +1,37 @@
+// The project root is relative to the build script's directory.
+alias buildsys, "asm2/codebase/buildsys";
+
+keyword buildProject, [%root] (
+    var buildPlan, buildsys.New(%root);
+)
+
+defmacro target[name, body] (
+    quasiquote
+        closure %%action[] ((splice body))
+        buildPlan.Target((unquote name), @%%action);
+)
+
+keyword dependsOn, [%name, %dependency] (
+    buildPlan.Depends(%name, %dependency);
+)
+
+keyword buildProgram, [%source, %output] (
+    buildPlan.Build(%source, %output);
+)
+
+// Shorthand for one binary. Use target! for multi-step recipes.
+defmacro program[name, source, output] (
+    quasiquote
+        target!((unquote name), (
+            buildProgram (unquote source), (unquote output);
+        ));
+)
+
+keyword buildDefault, [%name] (
+    var %%err, buildPlan.Execute(%name);
+    cmp %%err, nil;
+    je %%done;
+    fmt.Fprintln(os.Stderr, %%err);
+    os.Exit(1);
+    %%done:
+)
