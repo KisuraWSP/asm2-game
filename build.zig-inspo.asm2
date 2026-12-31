@@ -1,0 +1,33 @@
+import "codebase/builder.zig-inspo.asm2";
+
+fn build[*builder.Build b, Document config] (
+    var defaultName, "";
+    var entry, "";
+    var checkDefault, FALSE;
+    get defaultName, config, "name";
+    get entry, config, "entry";
+    get checkDefault, config, "checked";
+    var name, b.Option("name", defaultName, "Executable filename");
+    var checked, b.BoolOption("checked", checkDefault, "Run tests before compiling");
+    var game, b.AddExecutable(name, entry);
+    b.InstallArtifact(game);
+
+    var runStep, b.Step("run", "Build and launch the game");
+    runStep.DependOn(b.AddRunArtifact(game));
+
+    var tests, b.Step("test", "Run the test programs listed in build.aon");
+    var count, 0;
+    countof count, config, "tests";
+    var i, 0;
+    repeat count (
+        var source, "";
+        get source, config, "tests", i;
+        tests.DependOn(b.AddTest(source));
+        add i, 1;
+    )
+    match checked (
+        case TRUE (game.Step().DependOn(tests);)
+    )
+)
+
+zigBuildAON build, "build.aon";

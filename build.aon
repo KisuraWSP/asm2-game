@@ -1,0 +1,6 @@
+.{
+    .name = "asm2-game",
+    .entry = "main.asm2",
+    .checked = FALSE,
+    .tests = ["examples/extensions.asm2"],
+}

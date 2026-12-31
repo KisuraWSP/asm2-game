@@ -1,0 +1,2 @@
+var args, os.Args;
+say args[1];

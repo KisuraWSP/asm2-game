@@ -11,6 +11,17 @@ to see them, or `go run ./cmd/asmx build --plan release` to preview a build.
 The [asmx guide](cmd/asmx/README.md) explains automatic script discovery,
 dependency resolution, custom build targets and extension generation.
 
+## Alternative build library — builder.zig-inspo
+
+Run `lang run build.zig-inspo.asm2` to install the game in `zig-out/bin/`.
+Edit [build.aon](build.aon) to choose the executable name, entry point and tests.
+The builder caches compiled artifacts in `.zig-inspo-cache/` and checks installed
+files before copying them. Use `--rebuild` to refresh or `--no-cache` to bypass it.
+Use `lang run build.zig-inspo.asm2 -- --plan install run -Dchecked` to
+preview the dependency graph. See the [builder.zig-inspo guide](codebase/builder.zig-inspo/README.md)
+and [game build function](build.zig-inspo.asm2) for options, custom
+steps and cross-compilation. The existing `lang run build` command is unchanged.
+
 ## Extension macros and the asmx CLI
 
 [extensions.asm2](codebase/extensions.asm2) wraps existing `macro`,

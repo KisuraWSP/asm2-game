@@ -1,2 +1,4 @@
 /dist/asm2-game
 /dist/asmx
+/zig-out/
+.zig-inspo-cache/

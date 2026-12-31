@@ -1,0 +1,9 @@
+import "../../builder.zig-inspo.asm2";
+
+fn build[*builder.Build b] (
+    var exe, b.AddExecutable("hello", "main.asm2");
+    b.InstallArtifact(exe);
+    var start, b.Step("run", "Print the first argument");
+    start.DependOn(b.AddRunArtifact(exe));
+)
+zigBuild build;

@@ -1,0 +1,21 @@
+// Declare fn build[*builder.Build b] and pass its name to zigBuild.
+alias builder, "asm2/codebase/builder.zig-inspo";
+
+keyword zigBuild, [%configure] (
+    var %%err, builder.Execute(@%configure);
+    cmp %%err, nil;
+    je %%done;
+    fmt.Fprintln(os.Stderr, %%err);
+    os.Exit(1);
+    %%done:
+)
+
+// The compiler's native AON loader supplies the project's typed Document.
+keyword zigBuildAON, [%configure, %path] (
+    var %%config, Document{};
+    load %%config, %path;
+    closure %%apply[*builder.Build %%builder] (
+        call %configure(%%builder, %%config);
+    )
+    zigBuild %%apply;
+)
