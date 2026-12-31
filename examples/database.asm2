@@ -1,0 +1,20 @@
+alias sql, "database/sql";
+alias sqlite, "modernc.org/sqlite";
+
+"""
+// Keep the driver import so SQLite registers with database/sql.
+_ = {sqlite}.Driver{}
+
+db, err := {sql}.Open("sqlite", "app.db")
+if err != nil {
+    log.Fatal(err)
+}
+defer db.Close()
+
+// Open is lazy. Ping connects and creates the file if missing.
+if err := db.Ping(); err != nil {
+    log.Fatal(err)
+}
+
+fmt.Println("app.db is ready")
+""", run;

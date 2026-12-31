@@ -1,5 +1,7 @@
 alias rl, "raylib";
 alias gui, "raygui";
+alias sql, "database/sql";
+alias sqlite, "modernc.org/sqlite";
 
 import "codebase/test.asm2";
 import "std/text";
@@ -64,6 +66,14 @@ args := func() string {
   fmt.Println("hallo")
   return "hallo"
 }
+
+_ = {sqlite}.Driver{}
+
+db, err := {sql}.Open("sqlite", "app.db")
+if err != nil {
+  log.Fatal(err)
+}
+defer db.Close()
 
 args()
 
