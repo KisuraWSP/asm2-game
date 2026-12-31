@@ -2,6 +2,14 @@ alias rl, "raylib";
 alias gui, "raygui";
 
 import "codebase/test.asm2";
+import "std/text";
+
+keyword cool, [%count, %dst, %str] (
+  repeat %count (
+    say %str;
+    normalize %dst, %str;
+  )
+)
 
 // testing where i can inject code where i want while having
 // inline go code
@@ -56,6 +64,11 @@ var caller, 1000;
 say caller;
 
 call printer();
+
+var _dst, "";
+
+cool 10, dst, "hallope";
+prinfln!("hallo", 10);
 
 """
 for !{rl}.WindowShouldClose() {
