@@ -12,11 +12,37 @@ fn printer[] (
 )
 
 """
+type Atomic int
+
+const (
+  POS Atomic = iota
+  LOL
+  NICE
+  IT_SUPPORTS_IOTA
+)
+
+// unfortunately inline go doesnt support functions
+// u will have to write ur own custom functions in asm2 to be able to do
+// complex tasks
+// but most of inline go u can write a sizable program
+// the goal of this repo is to show that it is the case that u can 
+// write a sizable program
+
+// func (d Atomic) String() string {
+// 	names := [...]string{"North", "East", "South", "West"}
+// 	if d < 0 || int(d) >= len(names) {
+// 		return "Unknown"
+// 	}
+// 	return names[d]
+// }
+
 var (
   width int32 = 1000
   height int32 = 720
   title string = "hallo"
 )
+
+fmt.Println(POS, LOL, NICE, IT_SUPPORTS_IOTA)
 
 n := Name{"hallo"}
 fmt.Print(n)
@@ -27,7 +53,7 @@ fmt.Print(n)
 
 var caller, 1000;
 
-call printer();
+// call printer();
 
 """
 for !{rl}.WindowShouldClose() {
