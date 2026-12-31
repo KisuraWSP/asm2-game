@@ -53,9 +53,16 @@ var (
 
 // what it can and not do
 // can do lambdas but not real functions
-// cannot do cli arguments 
-args := func() {
+// can do cli args if we do lang run main.asm2 --  hallo 
+
+arger := os.Args
+
+args := func() string {
+  if arger[1] == "hall" {
+    fmt.Print("hallo\n")
+  }
   fmt.Println("hallo")
+  return "hallo"
 }
 
 args()
