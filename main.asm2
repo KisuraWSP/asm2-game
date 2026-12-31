@@ -50,6 +50,16 @@ var (
   title string = "hallo"
 )
 
+
+// what it can and not do
+// can do lambdas but not real functions
+// cannot do cli arguments 
+args := func() {
+  fmt.Println("hallo")
+}
+
+args()
+
 fmt.Println(POS, LOL, NICE, IT_SUPPORTS_IOTA)
 
 n := Name{"hallo"}
@@ -59,16 +69,16 @@ fmt.Print(n)
 {rl}.SetTargetFPS(60)
 """, run;
 
-var caller, 1000;
+// var caller, 1000;
 
-say caller;
+// say caller;
 
-call printer();
+// call printer();
 
-var _dst, "";
+// var _dst, "";
 
-cool 10, dst, "hallope";
-prinfln!("hallo", 10);
+// cool 10, dst, "hallope";
+// prinfln!("hallo", 10);
 
 """
 for !{rl}.WindowShouldClose() {
