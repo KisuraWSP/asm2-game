@@ -1,0 +1,22 @@
+import "../codebase/assert.asm2";
+import "std/text";
+
+fn score[int hits] -> int (
+    push ret, mul(hits, 10);
+)
+
+assertEqual "three hits", score(3), 30;
+assertEqual "normalize player name", normalize("  Ada   Lovelace "), "ada lovelace";
+assertTrue "positive score", gt(score(1), 0);
+assertFalse "no points before first hit", gt(score(0), 0);
+var scores, [10, 20, 30];
+assertEqual "score history", scores, [10, 20, 30];
+
+testCase!("score progression", (
+    assertLength!("round count", scores, 3);
+    assertNotEqual!("first and last scores differ", scores[0], scores[2]);
+    testEach!(hits, [1, 2, 3], (
+        assertEqual fmt.Sprintf("score for %d hits", hits), score(hits), scores[sub(hits, 1)];
+    ));
+));
+finishTests;

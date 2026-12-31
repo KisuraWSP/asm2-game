@@ -1,0 +1,131 @@
+// Declare tests at top level. Call finishTests once at the end.
+var testsPassed, 0;
+var testsFailed, 0;
+
+keyword assertEqual, [%name, %actual, %expected] (
+    assertComparison %name, %actual, %expected, TRUE, "want";
+)
+
+keyword assertComparison, [%name, %actual, %expected, %shouldMatch, %hint] (
+    var %%got, %actual;
+    var %%want, %expected;
+    var %%same, reflect.DeepEqual(%%got, %%want);
+    var %%ok, eq(%%same, %shouldMatch);
+    match %%ok (
+        case TRUE (
+            add testsPassed, 1;
+            say "PASS", %name;
+        )
+        case _ (
+            add testsFailed, 1;
+            fmt.Printf("FAIL %s: got %#v, %s %#v\n", %name, %%got, %hint, %%want);
+        )
+    )
+)
+
+keyword assertTrue, [%name, %condition] (
+    assertEqual %name, %condition, TRUE;
+)
+
+keyword assertFalse, [%name, %condition] (
+    assertEqual %name, %condition, FALSE;
+)
+
+// Instruction macros use each argument once.
+macro assertLength[name, values, expected] (
+    assertEqual $name, len($values), $expected;
+)
+
+macro assertNotEqual[name, actual, unexpected] (
+    assertComparison $name, $actual, $unexpected, FALSE, "expected a value different from";
+)
+
+// Group related checks under a heading without resetting the totals.
+defmacro testCase[name, body] (
+    quasiquote
+        say "TEST", (unquote name);
+        (splice body)
+)
+
+// Run the checks once per element, binding the caller's item name.
+defmacro testEach[item, values, body] (
+    quasiquote
+        var %%values, (unquote values);
+        var %%index, 0;
+        repeat len(%%values) (
+            var (unquote item), %%values[%%index];
+            (splice body)
+            add %%index, 1;
+        )
+)
+
+// Unit tests run immediately. Keep test totals separate from assertions.
+var unitsPassed, 0;
+var unitsFailed, 0;
+var unitsSkipped, 0;
+var unitPanics, 0;
+
+// Recover inside the body so teardown still runs, and around the fixture
+// so a panic in setup or teardown cannot stop the next test.
+keyword guardUnit, [] (
+    """
+    defer func() {
+        if problem := recover(); problem != nil {
+            unitPanics++
+            fmt.Println("PANIC", problem)
+        }
+    }()
+    """, run;
+)
+
+defmacro testWith[name, setup, body, teardown] (
+    quasiquote
+        var %%name, (unquote name);
+        var %%failures, testsFailed;
+        var %%panics, unitPanics;
+        say "RUN", %%name;
+        closure %%fixture[] (
+            guardUnit;
+            (splice setup)
+            closure %%run[] (
+                guardUnit;
+                (splice body)
+            )
+            call %%run();
+            (splice teardown)
+        )
+        call %%fixture();
+        match and(eq(testsFailed, %%failures), eq(unitPanics, %%panics)) (
+            case TRUE (
+                add unitsPassed, 1;
+                say "PASS TEST", %%name;
+            )
+            case _ (
+                add unitsFailed, 1;
+                say "FAIL TEST", %%name;
+            )
+        )
+)
+
+defmacro unitTest[name, body] (
+    quasiquote testWith!((unquote name), (), (unquote body), ());
+)
+
+macro skipTest[name, reason] (
+    add unitsSkipped, 1;
+    say "SKIP", $name, $reason;
+)
+
+keyword finishTests, [] (
+    match add(add(unitsPassed, unitsFailed), unitsSkipped) (
+        case jg 0 (
+            fmt.Printf("Assertions: %d passed, %d failed\n", testsPassed, testsFailed);
+            fmt.Printf("Unit tests: %d passed, %d failed, %d skipped\n", unitsPassed, unitsFailed, unitsSkipped);
+        )
+        case _ (fmt.Printf("%d passed, %d failed\n", testsPassed, testsFailed);)
+    )
+    match add(testsFailed, unitsFailed) (
+        case 0 (ret;)
+        case _ (os.Exit(1);)
+    )
+)

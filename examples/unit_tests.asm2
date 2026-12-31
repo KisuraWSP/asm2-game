@@ -1,0 +1,34 @@
+import "../codebase/assert.asm2";
+
+fn remaining[int lives, int damage] -> int (
+    push ret, sub(lives, damage);
+)
+
+unitTest!("taking damage", (
+    var lives, remaining(3, 1);
+    assertEqual "lose one life", lives, 2;
+    assertTrue "still alive", gt(lives, 0);
+));
+
+unitTest!("last life", (
+    var lives, remaining(1, 1);
+    assertEqual "game over", lives, 0;
+));
+
+// Temporarily change shared game state and restore it after the test.
+var playerLives, 5;
+testWith!("round reset", (
+    var savedLives, playerLives;
+    mov playerLives, 3;
+), (
+    call playerLives, remaining(playerLives, 2);
+    assertEqual "one life left", playerLives, 1;
+), (
+    mov playerLives, savedLives;
+));
+
+unitTest!("next round", (
+    assertEqual "original lives restored", playerLives, 5;
+));
+
+finishTests;
