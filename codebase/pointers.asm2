@@ -1,0 +1,43 @@
+// Ptr[T] copies share a binding. Treat handle as private.
+alias refs, "asm2/codebase/refs";
+construction Ptr[%T] (handle, *refs.Handle;)
+
+// Capture a variable or a field by reference. Use addrIndex! for elements.
+defmacro addr[dst, typeName, target] (
+    quasiquote
+        closure %%read[] -> (unquote typeName) (
+            push ret, (unquote target);
+        )
+        closure %%write[(unquote typeName) %%newValue] (
+            mov (unquote target), %%newValue;
+        )
+        var (unquote dst), Ptr[(unquote typeName)]{handle:refs.Bind(@%%read, @%%write)};
+)
+
+macro addrIndex[dst, typeName, values, index] (
+    var $dst, Ptr[$typeName]{handle:refs.Index[$typeName]($values, $index)};
+)
+
+fn newPtr[%T][%T value] -> Ptr[%T] (
+    push ret, Ptr[%T]{handle:refs.New(value)};
+)
+
+fn isNil[%T][Ptr[%T] p] -> bool (
+    push ret, refs.IsNil(p.handle);
+)
+
+fn deref[%T][Ptr[%T] p] -> %T (
+    push ret, refs.Read[%T](p.handle);
+)
+
+fn storeAt[%T][Ptr[%T] p, %T value] (
+    refs.Write(p.handle, value);
+)
+
+// Evaluate the pointer once, update a copy and write the record back.
+macro setField[p, field, value] (
+    var %%ptr, $p;
+    var %%record, deref(%%ptr);
+    mov %%record.$field, $value;
+    call storeAt(%%ptr, %%record);
+)

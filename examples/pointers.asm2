@@ -1,0 +1,66 @@
+import "../codebase/pointers.asm2";
+import "../codebase/assert.asm2";
+import "../codebase/control.asm2";
+
+var x, 3;
+addr!(p, int, x);
+assertEqual "read through pointer", deref(p), 3;
+call storeAt(p, 42);
+assertEqual "write changes original", x, 42;
+mov x, 7;
+assertEqual "original changes are visible", deref(p), 7;
+
+var copy, p;
+call storeAt(copy, 10);
+assertEqual "copy aliases original", x, 10;
+mov copy, newPtr(x);
+call storeAt(copy, 12);
+assertEqual "new storage is independent", x, 10;
+assertEqual "rebound pointer", deref(copy), 12;
+
+construction Hero (hp, int; name, string;)
+fn heal[Ptr[Hero] target, int amount] (
+    var current, deref(target);
+    setField!(target, hp, add(current.hp, amount));
+)
+var player, Hero{hp:5, name:"Ada"};
+addr!(heroPtr, Hero, player);
+addr!(hpPtr, int, player.hp);
+call heal(heroPtr, 10);
+assertEqual "record passed by reference", player.hp, 15;
+assertEqual "field sees record update", deref(hpPtr), 15;
+call storeAt(hpPtr, 100);
+assertEqual "field writes through", deref(heroPtr).hp, 100;
+assertEqual "unrelated field preserved", player.name, "Ada";
+call storeAt(heroPtr, Hero{hp:2, name:"Bo"});
+assertEqual "field tracks replacement", deref(hpPtr), 2;
+
+var numbers, [1, 2, 3];
+var i, 1;
+addrIndex!(element, int, numbers, i);
+mov i, 0;
+call storeAt(element, 99);
+assertEqual "index captured once", numbers, [1, 99, 3];
+
+fn counter[int initial] -> Ptr[int] (
+    var local, initial;
+    addr!(result, int, local);
+    push ret, result;
+)
+var first, counter(10);
+var second, counter(11);
+call storeAt(first, 20);
+assertEqual "local survives return", deref(first), 20;
+assertEqual "each call has its own local", deref(second), 11;
+
+var empty, Ptr[int]{};
+assertTrue "empty pointer", isNil(empty);
+assertFalse "bound pointer", isNil(p);
+var caught, "";
+tryCatch!((
+    var ignored, deref(empty);
+), problem, (
+    mov caught, problem;
+));
+assertEqual "null read", caught, "cannot dereference a null Ptr";
+finishTests;

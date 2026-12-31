@@ -1,6 +1,53 @@
 # asm2-game
 this is a game written in my vibecoded-programming language, i want to make this program fun to play and to see whether its worth to invest my time to actually do actual programming language dev in the near distant future
 
+## Pointers
+
+Import [pointers.asm2](codebase/pointers.asm2) on its own. It uses the
+[refs Go package](codebase/refs/refs.go) through the existing asm2 compiler.
+Run `lang run examples/pointers.asm2` for [tested examples](examples/pointers.asm2).
+
+```asm2
+import "codebase/pointers.asm2";
+
+var lives, 3;
+addr!(p, int, lives);
+call storeAt(p, sub(deref(p), 1));
+say lives; // 2
+
+construction Hero (name, string; hp, int;)
+fn heal[Ptr[Hero] target] (
+    setField!(target, hp, add(deref(target).hp, 10));
+)
+
+var player, Hero{name:"Ada", hp:5};
+addr!(heroPtr, Hero, player);
+call heal(heroPtr);
+say player.hp; // 15
+```
+
+| Operation | asm2 |
+| --- | --- |
+| Take the address of a variable | `addr!(p, int, lives);` |
+| Take the address of a field | `addr!(hp, int, player.hp);` |
+| Capture one array or slice element | `addrIndex!(item, int, numbers, i);` |
+| Read or write the target | `deref(p)` or `call storeAt(p, 42);` |
+| Update a record field | `setField!(heroPtr, hp, 100);` |
+| Allocate independent storage | `var owned, newPtr(42);` |
+| Declare and check an empty pointer | `var empty, Ptr[int]{};` then `isNil(empty)` |
+
+`addr!` captures a variable or field in getter and setter closures. Give
+the pointer a fresh name. Use `addrIndex!` for indexed access so the index
+is evaluated once. A copied pointer shares the original target. Reassigning
+the pointer with `mov` changes where that copy points. A referenced local
+stays alive after its function returns. Storage is garbage collected.
+
+`Ptr[T]` is a typed library reference. The literal operators `&x` and `*p`,
+pointer arithmetic and raw Go pointer arguments remain outside this API.
+Keep the internal `handle` field private. Check `isNil` before accessing
+an optional pointer. Null reads and writes panic. `setField!` reads and
+writes the whole record, so synchronize shared updates across workers.
+
 ## HTTP and async/await
 
 Run `lang run examples/http.asm2` to start a temporary local server, send
