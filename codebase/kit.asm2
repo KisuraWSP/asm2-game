@@ -1,0 +1,68 @@
+// Reference objects use kit.New(ctor(...)). Keep the state type available
+// for typed methods, snapshots and transformations.
+alias kit, "asm2/codebase/kit";
+
+defmacro class[name, fields, ctor, params, body] (
+    quasiquote
+        construction (unquote name) (unquote fields)
+        fn (unquote ctor) (unquote params) -> (unquote name) (unquote body)
+)
+
+// Bind a state-changing operation to one instance.
+macro method[dst, instance, change] (
+    var $dst, kit.Mutate($instance, $change);
+)
+
+// A case class is a value record. Wrap with kit.Freeze for immutable updates.
+defmacro caseClass[name, fields] (
+    quasiquote construction (unquote name) (unquote fields)
+)
+
+// Each named trait describes one operation. The witness carries both types
+// into Go's generic inference without exposing the receiver to the caller.
+defmacro trait[name, argument, result] (
+    quasiquote construction (unquote name) (
+        input, (unquote argument);
+        output, (unquote result);
+    )
+)
+
+defmacro implement[dst, contract, instance, method] (
+    quasiquote
+        var %%tag, (unquote contract){};
+        var (unquote dst), kit.Bind(%%tag, %%tag.input, %%tag.output, (unquote instance), (unquote method));
+)
+
+// Extension receivers and contextual parameters are bound once by value.
+macro extension[dst, receiver, method] (
+    var $dst, kit.Provide($receiver, $method);
+)
+macro given[dst, context, operation] (
+    var $dst, kit.Provide($context, $operation);
+)
+
+// One generator with a guard and projection.
+macro forYield[dst, item, source, guard, projection] (
+    collect $dst, $item in $source, cmp $guard, je TRUE -> $projection;
+)
+
+// Two independent generators, in left-to-right Cartesian product order.
+macro forPairs[dst, resultType, x, xs, y, ys, guard, projection] (
+    var %%left, $xs;
+    var %%right, $ys;
+    var %%out, kit.NewArrayList[$resultType]();
+    var %%i, 0;
+    repeat len(%%left) (
+        var $x, %%left[%%i];
+        var %%j, 0;
+        repeat len(%%right) (
+            var $y, %%right[%%j];
+            match $guard (
+                case TRUE (%%out.Add($projection);)
+            )
+            add %%j, 1;
+        )
+        add %%i, 1;
+    )
+    var $dst, %%out.Values();
+)

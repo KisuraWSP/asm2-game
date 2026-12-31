@@ -1,0 +1,116 @@
+import "../codebase/kit.asm2";
+import "../codebase/assert.asm2";
+
+class!(Hero, (name, string; hp, int;), hero, [string name], (
+    push ret, Hero{name:name, hp:10};
+));
+fn heal[Hero h] -> Hero (
+    add h.hp, 5;
+    push ret, h;
+)
+fn heroLabel[Hero h, string prefix] -> string (
+    push ret, fmt.Sprintf("%s%s %d", prefix, h.name, h.hp);
+)
+trait!(Label, string, string);
+var player, kit.New(hero("Ada"));
+var shared, player;
+implement!(label, Label, player, @heroLabel);
+shared.Update(@heal);
+assertEqual "trait sees shared state", label.Invoke("> "), "> Ada 15";
+
+fn damage[Hero h, int amount] -> Hero (
+    sub h.hp, amount;
+    push ret, h;
+)
+method!(hit, player, @damage);
+hit.Invoke(4);
+assertEqual "method updates the receiver", label.Invoke(""), "Ada 11";
+
+caseClass!(Sign, (text, string;));
+fn signLabel[Sign s, string prefix] -> string (push ret, fmt.Sprint(prefix, s.text);)
+var sign, kit.New(Sign{text:"Exit"});
+implement!(otherLabel, Label, sign, @signLabel);
+mov label, otherLabel;
+assertEqual "swap implementation", label.Invoke("> "), "> Exit";
+
+caseClass!(Point, (x, int; y, int;));
+fn move[Point p] -> Point (add p.x, 1; push ret, p;)
+var origin, kit.Freeze(Point{x:1, y:2});
+var moved, origin.With(@move);
+assertTrue "value equality", origin.Equal(kit.Freeze(Point{x:1, y:2}));
+assertEqual "copy with", moved.Get(), Point{x:2, y:2};
+
+fn suffix[string text, string ending] -> string (push ret, fmt.Sprint(text, ending);)
+extension!(title, "Ada", @suffix);
+assertEqual "string extension", title.Invoke("!"), "Ada!";
+caseClass!(Rules, (bonus, int;));
+fn award[Rules rules, int base] -> int (push ret, add(base, rules.bonus);)
+given!(score, Rules{bonus:5}, @award);
+assertEqual "context bound once", score.Invoke(10), 15;
+
+fn textOf[int n] -> string (push ret, fmt.Sprint(n);)
+fn literal[string s] -> string (push ret, s;)
+var choice, kit.Left[int,string](4);
+assertEqual "left", kit.Match(choice, @textOf, @literal), "4";
+mov choice, kit.Right[int,string]("many");
+assertEqual "right", kit.Match(choice, @textOf, @literal), "many";
+
+var numbers, [1, 2, 3];
+forYield!(squares, n, numbers, gt(n, 1), mul(n, n));
+assertEqual "filtered squares", fmt.Sprint(squares), "[4 9]";
+forPairs!(pairs, int, x, numbers, y, numbers, lt(x, y), add(mul(x, 10), y));
+assertEqual "ordered pairs", fmt.Sprint(pairs), "[12 13 23]";
+
+fn double[int n] -> int (push ret, mul(n, 2);)
+fn positive[int n] -> bool (push ret, gt(n, 0);)
+fn sum[int a, int b] -> int (push ret, add(a, b);)
+fn duplicate[int n] -> []int (
+    collect copies, index in range(2) -> add(n, 0);
+    push ret, copies;
+)
+var values, [-1, 0, 1, 2];
+var doubled, kit.Map(kit.Filter(values, @positive), @double);
+assertEqual "map filter fold", kit.Fold(doubled, 0, @sum), 6;
+assertEqual "flatMap", fmt.Sprint(kit.FlatMap(doubled, @duplicate)), "[2 2 4 4]";
+
+var inventory, kit.NewArrayList[string]();
+inventory.Add("key");
+inventory.Add("coin");
+var snapshot, inventory.Values();
+inventory.Set(0, "map");
+assertEqual "snapshot", snapshot[0], "key";
+assertEqual "remove by index", inventory.RemoveAt(0), "map";
+assertEqual "list order", inventory.Get(0), "coin";
+
+var scores, kit.NewHashMap[string,int]();
+scores.Put("Ada", 0);
+var [points, found], scores.Get("Ada");
+assertTrue "zero is present", and(found, eq(points, 0));
+scores.Remove("Ada");
+assertFalse "key removed", scores.ContainsKey("Ada");
+
+var tags, kit.NewHashSet[string]();
+assertTrue "insert", tags.Add("rare");
+assertFalse "duplicate", tags.Add("rare");
+assertEqual "set size", tags.Size(), 1;
+
+var answer, 0;
+closure calculate[*kit.Worker worker] (mov answer, 42;)
+var job, kit.Start(@calculate);
+job.Join();
+assertEqual "joined result", answer, 42;
+assertEqual "completed", job.State(), "completed";
+
+fn background[*kit.Worker worker] (
+    worker.Sleep(60000);
+)
+var thread, kit.StartThread(@background);
+thread.Cancel();
+assertTrue "bounded join", thread.JoinFor(3000);
+assertEqual "cancelled", thread.State(), "cancelled";
+
+fn failJob[*kit.Worker worker] ("""panic("worker failed")""", run;)
+var failed, kit.Start(@failJob);
+failed.Join();
+assertEqual "panic isolated", failed.Failure(), "worker failed";
+finishTests;

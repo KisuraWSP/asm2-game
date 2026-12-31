@@ -1,0 +1,54 @@
+import "../codebase/http.asm2";
+import "../codebase/assert.asm2";
+import "../codebase/control.asm2";
+import "../codebase/kit.asm2";
+
+// Each request runs in its own goroutine. Keep this handler stateless.
+fn route[*web.Incoming req] -> *web.Reply (
+    match req.Path() (
+        case "/hello" (
+            push ret, web.Text(200, fmt.Sprint("Hello ", req.Query("name")));
+        )
+        case "/save" (
+            push ret, web.JSON(201, req.Body()).Header("X-Method", req.Method());
+        )
+        case _ (push ret, web.Text(404, "missing");)
+    )
+)
+
+var [server, listenError], web.Listen("127.0.0.1:0", @route);
+cmp listenError, nil;
+je listening;
+say listenError;
+os.Exit(1);
+listening:
+var base, server.URL();
+var hello, web.Get(fmt.Sprint(base, "/hello")).Query("name", "Ada & Jo");
+var save, web.New("POST", fmt.Sprint(base, "/save")).JSON("{\"hp\":10}");
+async!(greeting, hello);
+async!(saving, save);
+await!(saved, saving);
+await!(message, greeting);
+assertTrue "successful GET", message.OK();
+assertEqual "encoded query", message.Body(), "Hello Ada & Jo";
+assertEqual "POST status", saved.Status(), 201;
+assertEqual "response header", saved.Header("X-Method"), "POST";
+assertEqual "JSON round trip", saved.Body(), "{\"hp\":10}";
+assertTrue "future ready", saving.Ready();
+
+var missing, web.Get(base).Send();
+assertFalse "HTTP error", missing.OK();
+assertEqual "HTTP status", missing.Status(), 404;
+assertEqual "error body", missing.Body(), "missing";
+server.Close();
+
+async!(pending, web.Get("://bad").Timeout(2000));
+await!(response, pending);
+assertFalse "bad URL", response.OK();
+assertEqual "no HTTP status", response.Status(), 0;
+
+fn computeScore[*tasks.Worker worker] -> int (push ret, mul(6, 7);)
+asyncCall!(compute, @computeScore);
+await!(answer, compute);
+assertEqual "worker result", answer, 42;
+finishTests;

@@ -1,0 +1,15 @@
+// Use web to leave Go's standard http package available.
+alias web, "asm2/codebase/web";
+alias tasks, "asm2/codebase/kit";
+
+macro async[future, request] (
+    var $future, $request.Async();
+)
+
+macro asyncCall[future, callback] (
+    var $future, web.Async($callback);
+)
+
+macro await[value, future] (
+    var $value, $future.Await();
+)

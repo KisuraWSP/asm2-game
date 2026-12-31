@@ -1,6 +1,85 @@
 # asm2-game
 this is a game written in my vibecoded-programming language, i want to make this program fun to play and to see whether its worth to invest my time to actually do actual programming language dev in the near distant future
 
+## HTTP and async/await
+
+Run `lang run examples/http.asm2` to start a temporary local server, send
+concurrent requests and check their responses. The [HTTP example](examples/http.asm2)
+also shows how to write a server handler in asm2.
+
+```asm2
+import "codebase/http.asm2";
+import "codebase/control.asm2";
+
+var request, web.Get("http://127.0.0.1:8080/scores").Query("level", "1").Timeout(3000);
+async!(pending, request);
+// Do other work here, or start more requests.
+await!(response, pending);
+ifElse!(response.OK(), (
+    say response.Body();
+), (
+    say response.Status(), response.Error();
+));
+```
+
+The snippet expects a server on port 8080. For synchronous calls use
+`var response, request.Send();`. Each builder returns a new request.
+
+| Operation | API |
+| --- | --- |
+| Build a request | `web.Get(url)`, `web.Post(url, body)`, `web.Put(url, body)`, `web.Patch(url, body)`, `web.Delete(url)`, `web.New(method, url)` |
+| Customize | `.Query(key, value)`, `.Header(key, value)`, `.Body(text)`, `.JSON(jsonText)`, `.Timeout(ms)` |
+| Inspect a response | `.OK()`, `.Status()`, `.Header(key)`, `.Body()`, `.Error()` |
+| Manage a future | `.Ready()`, `.WaitFor(ms)`, `.State()`, `.Cancel()`, `.Await()` |
+
+`async!` starts immediately. Start several requests before awaiting any
+to let them overlap. **Await blocks the calling thread of execution.** In
+a game loop, start a request once outside the loop, check `pending.Ready()`
+each frame and consume the result once when ready. Repeated awaits return
+the stored result. `WaitFor` returns false on timeout and leaves work running.
+`Cancel` interrupts the HTTP operation.
+
+The default client timeout is 15 seconds. A successful response has a 2xx
+status and a complete body. Errors retain the HTTP status and body when
+available. Status zero means no response was received. Client responses
+and incoming server requests are buffered up to 8 MiB. JSON helpers set
+the content type and pass through the supplied text.
+
+### Other asynchronous work
+
+```asm2
+import "codebase/http.asm2";
+
+fn calculate[*tasks.Worker worker] -> int (
+    push ret, mul(6, 7);
+)
+asyncCall!(job, @calculate);
+await!(answer, job);
+say answer; // 42
+```
+
+The HTTP import exposes Kit workers as `tasks`. Check `worker.Cancelled()`
+inside long computations. Awaiting a panicked callback raises its panic
+text in the caller, where `tryCatch!` can handle it.
+
+### Local servers
+
+Use `var [server, err], web.Listen("127.0.0.1:0", @route);` for an available
+loopback port. Check `err` before using `server.URL()` and call
+`server.Close()` when done. Each handler takes a `*web.Incoming` and
+returns a `*web.Reply` via `web.Text(status, text)` or `web.JSON(status, jsonText)`.
+Read `Method()`, `Path()`, `Query(key)`, `Header(key)`, `Body()` and
+`Cancelled()` on the incoming request. Handlers run concurrently. Keep
+drawing on the main thread and synchronize access to shared mutable state.
+The listener serves plain HTTP.
+
+## Objects, collections and threads
+
+Import `"codebase/kit.asm2"` for classes, traits, bound methods, contextual
+parameters, immutable snapshots, unions, comprehensions, higher-order
+functions, collections and managed workers. See the [Kit guide](codebase/kit/README.md)
+or run `lang run examples/kit.asm2` for working examples.
+
 ## Control flow
 
 Import the library from the project root as shown below. From `examples/`,
